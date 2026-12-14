@@ -1,0 +1,30 @@
+name: Reusable Lint and Test
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        required: false
+        type: string
+        default: '22'
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test

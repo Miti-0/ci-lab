@@ -24,33 +24,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test-matrix:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ['20', '22']
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+  test-node-20:
+    uses: ./.github/workflows/test.yml
+    with:
+      node-version: '20'
 
-      - name: Set up Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Run tests
-        run: npm test
+  test-node-22:
+    uses: ./.github/workflows/test.yml
+    with:
+      node-version: '22'
 
   docker-build:
-    needs: test-matrix
+    needs: [test-node-20, test-node-22]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
