@@ -1,0 +1,10 @@
+{
+  "name": "ci-lab",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "lint": "node --check src/app.js src/app.test.js",
+    "test": "node --test src/app.test.js",
+    "start": "node src/app.js"
+  }
+}
