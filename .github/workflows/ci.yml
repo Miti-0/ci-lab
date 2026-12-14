@@ -10,17 +10,26 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  ci:
+  test-matrix:
     runs-on: ubuntu-latest
+    fail-fast: false
+    strategy:
+      matrix:
+        node-version: ['20', '22']
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Set up Node.js
+      - name: Set up Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -31,5 +40,12 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Build check
+  docker-build:
+    needs: test-matrix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Build Docker image
         run: docker build -t ci-lab:local .
