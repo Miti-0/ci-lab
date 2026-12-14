@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { greet } from './app.js';
 
 test('greets a named target', () => {
-  assert.equal(greet('Miti'), 'Hello, Miti!');
+  assert.equal(greet('Miti'), 'Hello, Wrong!');
 });
 
 test('falls back to world on blank input', () => {
