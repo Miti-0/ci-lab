@@ -1,31 +1,47 @@
-name: Deploy to Staging
+name: Deploy
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Image version tag to deploy (e.g., v1.0.0 or v1.0.1)"
+        description: "Image version tag (e.g. v1.0.1 or v1.0.2)"
         required: true
         type: string
-
-concurrency:
-  group: deploy-staging
-  cancel-in-progress: false
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
 
 jobs:
   deploy:
-    runs-on: self-hosted
-    environment: staging
+    runs-on: [self-hosted, linux]
+    environment: ${{ inputs.environment }}
     steps:
-      - name: Validate version input
+      - name: Deploy version
         run: |
-          if [[ -z "${{ inputs.version }}" ]]; then
-            echo "Version input cannot be empty." >&2
+          sudo /usr/local/bin/deploy.sh "${{ inputs.version }}"
+
+      - name: Post-deploy checks
+        run: |
+          set -euo pipefail
+          BODY_FILE="$(mktemp)"
+          trap 'rm -f "$BODY_FILE"' EXIT
+
+          STATUS="$(curl -s -o "$BODY_FILE" -w "%{http_code}" --max-time 5 "http://127.0.0.1:3001/health")"
+          BODY="$(cat "$BODY_FILE")"
+          echo "Health status: ${STATUS} | Body: ${BODY}"
+
+          if [[ "$STATUS" != "200" ]]; then
+            echo "Post-deploy failed: /health returned ${STATUS}" >&2
             exit 1
           fi
 
-      - name: Run deploy script on sandbox
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          sudo -n /usr/local/bin/deploy.sh "${VERSION}"
+          if curl -fsS --max-time 5 "http://127.0.0.1:3001/version" >/dev/null 2>&1; then
+            VER_OUT="$(curl -fsS --max-time 5 "http://127.0.0.1:3001/version")"
+            echo "Version endpoint: ${VER_OUT}"
+            echo "$VER_OUT" | grep -q "${{ inputs.version }}"
+          fi
