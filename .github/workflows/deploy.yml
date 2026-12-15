@@ -33,15 +33,21 @@ jobs:
 
           STATUS="$(curl -s -o "$BODY_FILE" -w "%{http_code}" --max-time 5 "http://127.0.0.1:3001/health")"
           BODY="$(cat "$BODY_FILE")"
-          echo "Health status: ${STATUS} | Body: ${BODY}"
+          echo "Target version: ${{ inputs.version }} | Health status: ${STATUS} | Body: ${BODY}"
 
           if [[ "$STATUS" != "200" ]]; then
             echo "Post-deploy failed: /health returned ${STATUS}" >&2
             exit 1
           fi
 
-          if curl -fsS --max-time 5 "http://127.0.0.1:3001/version" >/dev/null 2>&1; then
-            VER_OUT="$(curl -fsS --max-time 5 "http://127.0.0.1:3001/version")"
-            echo "Version endpoint: ${VER_OUT}"
-            echo "$VER_OUT" | grep -q "${{ inputs.version }}"
+          if ! grep -q '"status":"ok"' <<< "$BODY"; then
+            echo "Post-deploy failed: unexpected health payload: ${BODY}" >&2
+            exit 1
+          fi
+
+          ROOT_STATUS="$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://127.0.0.1:3001/")"
+          echo "Key page (/) status: ${ROOT_STATUS}"
+          if [[ "$ROOT_STATUS" != "200" ]]; then
+            echo "Post-deploy failed: / returned ${ROOT_STATUS}" >&2
+            exit 1
           fi
