@@ -1,0 +1,54 @@
+name: Deploy to Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Image version tag to deploy (e.g., v1.0.0 or v1.0.1)"
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Validate version input
+        run: |
+          if [[ -z "${{ inputs.version }}" ]]; then
+            echo "Version input cannot be empty." >&2
+            exit 1
+          fi
+
+      - name: Configure SSH key and known_hosts
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_PORT: ${{ secrets.STAGING_PORT }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$STAGING_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          PORT="${STAGING_PORT:-22}"
+          ssh-keyscan -p "$PORT" -H "$STAGING_HOST" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Run deploy script on sandbox over SSH
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_USER }}
+          STAGING_PORT: ${{ secrets.STAGING_PORT }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          PORT="${STAGING_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" "${STAGING_USER}@${STAGING_HOST}" \
+            "sudo -n /usr/local/bin/deploy.sh '${VERSION}'"
+
+      - name: Clean up SSH files
+        if: always()
+        run: rm -rf ~/.ssh/id_deploy ~/.ssh/known_hosts
